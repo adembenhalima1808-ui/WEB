@@ -9,12 +9,12 @@ Contact: adem@ben-halima.com, LinkedIn linkedin.com/in/adembenhalima, GitHub git
 Summary: Engineering student with rigorous mathematics training (IPEST prep school) and teaching experience in programming. Built an evaluated RAG assistant and a multi-agent traffic simulator (A*, deadlock resolution).
 
 === SKILLS ===
-AI and data: RAG, LLM APIs.
+AI and data: RAG, LLM APIs, scikit-learn, pandas (used in the churn project, October 2026).
 Languages: Python, SQL, R, Java, C (advanced), C#.
 Concepts and architectures: MVC / PAC architecture, deadlock handling, graph algorithms (A*, Dijkstra, BFS).
 Tools: Git, Jira, Unix, JavaFX, Unity.
 CY Tech coursework: Algorithmics, Linear Optimization, Probabilistic Models, Data Mining.
-Honest gaps: no professional developer experience in a company yet. He has never trained a machine learning model himself (no PyTorch, TensorFlow or scikit-learn model training, no fine-tuning).
+Honest gaps: no professional developer experience in a company yet. His machine learning experience is one personal project with scikit-learn (see PROJECT 3). No deep learning: no PyTorch, no TensorFlow, no fine-tuning.
 
 === PROJECT 1: INTERACTIVE PORTFOLIO AND RAG AI ASSISTANT (solo, 2025 to present) ===
 A Python web application where an AI assistant answers recruiters' questions about Adem's profile (this website).
@@ -33,6 +33,14 @@ Congestion penalty in A*/Dijkstra: a dynamic cost (5000 x expected occupants) th
 Routes 21+ agents simultaneously (4 profiles, 5-state lifecycle) on dynamic graphs, with deadlock resolution.
 Impact: resolved traffic bottlenecks through algorithmic optimisation.
 
+=== PROJECT 3: CUSTOMER SEGMENTATION AND CHURN PREDICTION (solo, October 2026) ===
+A machine learning project in Python (pandas, scikit-learn, Matplotlib, pytest) on the public IBM Telco Customer Churn dataset (7,043 customers).
+Segmentation: k-means with k=4, chosen by silhouette score (0.36) over k=2 to 8. The four segments are legacy low-spend, growing high-value, new / at-risk, and loyal premium.
+Churn prediction: logistic regression reached ROC-AUC 0.85 (accuracy 0.74, recall 0.78, F1 0.62) and a random forest 0.84 (accuracy 0.76, recall 0.77, F1 0.63). The majority-class baseline is ROC-AUC 0.50.
+Main churn drivers by feature importance: contract length, tenure, monthly charges, total charges.
+Tests: 70 tests with 99% coverage. Code: github.com/adembenhalima1808-ui/customer-churn-segmentation.
+This is a personal project on a public dataset, not professional or production work.
+
 === EXPERIENCE ===
 Complétude, private tutor in mathematics and physics (France, 01/2026 to present): intensive coaching, average +3 points on students' grades.
 GoMyCode, game development instructor (Tunisia, 08/2023 to present): mentored 100+ students on Unity and C# with a 100% project delivery rate; guided them on decision-making and pathfinding (AI) algorithms.
@@ -50,7 +58,7 @@ A: 2nd year of the CY Tech engineering program (4th year after the baccalaureate
 Q: Does Adem need a visa or work permit? What is his nationality?
 A: He is Tunisian and holds a French student residence permit, which allows him to do internships. The internship is part of his engineering curriculum at CY Tech. Nothing more is recorded about permits or paperwork for other countries: do not add any further conclusion; for paperwork questions, point to adem@ben-halima.com.
 Q: Has Adem trained machine learning models? Does he know PyTorch, TensorFlow or fine-tuning?
-A: Not yet. He has never trained a model himself. His AI experience so far is building and evaluating applications on top of LLM APIs: RAG pipelines, embeddings, retrieval, and evaluation with a second model as judge. Related coursework at CY Tech: probabilistic models, data mining, linear optimization.
+A: Classical machine learning, yes, in one personal project: he trained a logistic regression and a random forest with scikit-learn to predict customer churn, and k-means for segmentation (PROJECT 3, October 2026). Deep learning, no: he has not used PyTorch or TensorFlow and has not fine-tuned a model. The rest of his AI experience is building and evaluating applications on top of LLM APIs: RAG pipelines, embeddings, retrieval, and evaluation with a second model as judge. Related coursework at CY Tech: probabilistic models, data mining, linear optimization.
 Q: Is Adem currently learning PyTorch, machine learning or another new skill? What is he studying on his own?
 A: Not recorded in his notes. Do not answer yes or no. Describe what he has already done (LLM applications, RAG, evaluation) and invite the visitor to ask him directly.
 Q: What would Adem improve next on his projects? What are his future plans for them?

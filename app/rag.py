@@ -7,6 +7,7 @@ import hashlib
 import math
 import re
 import threading
+import time
 
 from . import mistral
 from .storage import read_text, read_json, write_json
@@ -16,7 +17,8 @@ from . import testimonials
 CHUNK = 1000
 OVERLAP = 200
 _lock = threading.Lock()
-_index = {"hash": None, "chunks": [], "vectors": None}
+_index = {"hash": None, "chunks": [], "vectors": None, "retry": 0.0}
+RETRY = 300                     # after a failed embedding call, search by keyword and try again in 5 minutes
 
 INDEX_VERSION = "sections-v2"   # bump when chunking changes so cached vectors are rebuilt
 BRAIN = "my_brain.txt"
@@ -32,7 +34,7 @@ def key_facts():
     honest gaps must never depend on the retriever happening to pick them."""
     keep = [p.strip() for p in re.split(r"(?m)^(?==== )", brain_text())
             if p.startswith(("=== PROFILE", "=== SKILLS", "=== RECRUITER FAQ"))]
-    return ("\n\n".join(keep)[:4000] + "\n\n" + testimonials.for_prompt()).strip()
+    return ("\n\n".join(keep)[:8000] + "\n\n" + testimonials.for_prompt()).strip()
 
 
 def split(text, size=CHUNK, overlap=OVERLAP):
@@ -74,7 +76,7 @@ def _load_index():
     text = brain_text()
     h = hashlib.sha256((INDEX_VERSION + text).encode()).hexdigest()
     with _lock:
-        if _index["hash"] == h:
+        if _index["hash"] == h and (_index["vectors"] is not None or time.time() < _index["retry"]):
             return _index
         chunks = split_sections(text)
         vectors = None
@@ -87,8 +89,13 @@ def _load_index():
                 write_json("brain_index.json", {"hash": h, "vectors": vectors})
             except mistral.MistralError:
                 vectors = None
-        _index.update(hash=h, chunks=chunks, vectors=vectors)
+        _index.update(hash=h, chunks=chunks, vectors=vectors, retry=time.time() + RETRY)
         return _index
+
+
+def warm_up():
+    """Embed the notes at startup so the first visitor's first question does not pay for it."""
+    _load_index()
 
 
 def clear_cache():
@@ -138,10 +145,7 @@ def build_system(context_docs, company_context, persona, include_cv=True, guardr
     return "\n\n".join(p for p in parts if p)
 
 
-def answer(question, history, company_context, persona, include_cv=True, model=mistral.SMALL, temperature=0.2,
-           guardrails=True, context_docs=None, recruiter_facts=True):
-    """context_docs=None retrieves from the recruiter brain as usual; pass a list (e.g. [] or personal notes)
-    to skip that retrieval entirely, for personas (family chat) that have nothing to do with the CV."""
+def _messages(question, history, company_context, persona, include_cv, guardrails, context_docs, recruiter_facts):
     docs = retrieve(question) if context_docs is None else context_docs
     messages = [{"role": "system",
                 "content": build_system(docs, company_context, persona, include_cv, guardrails, recruiter_facts)}]
@@ -149,4 +153,18 @@ def answer(question, history, company_context, persona, include_cv=True, model=m
         if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
             messages.append({"role": m["role"], "content": m["content"][:4000]})
     messages.append({"role": "user", "content": question})
-    return mistral.chat(messages, model=model, temperature=temperature)
+    return messages
+
+
+def answer(question, history, company_context, persona, include_cv=True, model=mistral.SMALL, temperature=0.2,
+           guardrails=True, context_docs=None, recruiter_facts=True):
+    """context_docs=None retrieves from the recruiter brain as usual; pass a list (e.g. [] or personal notes)
+    to skip that retrieval entirely, for personas (family chat) that have nothing to do with the CV."""
+    return mistral.chat(_messages(question, history, company_context, persona, include_cv, guardrails, context_docs,
+                                  recruiter_facts), model=model, temperature=temperature)
+
+
+def answer_stream(question, history, company_context, persona, model=mistral.SMALL, temperature=0.2):
+    """Same prompt as answer() for the public agent, returned piece by piece."""
+    return mistral.chat_stream(_messages(question, history, company_context, persona, True, True, None, True),
+                               model=model, temperature=temperature)

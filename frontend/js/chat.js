@@ -1,5 +1,5 @@
 // Chat panel, direct comm-link and tool panels. All text via textContent / renderMd.
-import { $, $$, api, h, errText, renderMd, stream, toast, downloadText, copyText } from './util.js';
+import { $$, api, h, errText, renderMd, stream, toast } from './util.js';
 
 function bubble(avatar, role, who) {
   const body = h('div', { class: 'body' });
@@ -62,27 +62,22 @@ export function createChat({ avatars, placeholder, prompts, greeting, saved = []
     sideBtn = h('button', { class: 'btn auto', type: 'button', text: sideButton.label, onclick: () => ask(sideButton.text) });
     root.append(h('div', { class: 'row' }, sideBtn));
   }
-  return {
-    el: root,
-    // Used by the operations tab: show the command and its output in the conversation too.
-    note(userText, botText) { add('user', userText); add('assistant', botText); history.push({ role: 'user', content: userText }, { role: 'assistant', content: botText }); },
-  };
+  return { el: root };
 }
 
 /** Direct comm-link to the owner's phone. Polls only while its tab is visible. */
-export function createComm({ avatar = '', refresh = 5, intro }) {
+export function createComm({ avatar = '', refresh = 5, placeholder = 'Send a direct message to Adem...', empty: emptyText = 'Comm-Link established. Awaiting input.', me = '' }) {
   const root = h('div');
-  if (intro) root.append(h('p', { class: 'muted', text: intro }));
   const log = h('div', { class: 'log short', role: 'log', 'aria-live': 'polite', 'aria-label': 'Direct messages', tabindex: '0' });
-  const empty = h('p', { class: 'empty', text: 'Comm-Link established. Awaiting input.' }); log.append(empty);
-  const input = h('input', { class: 'field', maxlength: '1000', placeholder: 'Send a direct message to Adem...', autocomplete: 'off', 'aria-label': 'Direct message' });
+  const empty = h('p', { class: 'empty', text: emptyText }); log.append(empty);
+  const input = h('input', { class: 'field', maxlength: '1000', placeholder, autocomplete: 'off', 'aria-label': 'Direct message' });
   const form = h('form', { class: 'composer' }, input, h('button', { class: 'btn primary auto', type: 'submit', text: 'Send' }));
   root.append(log, form);
   let since = 0, timer = null; const seen = new Set();
   const render = m => {
     const key = m.unix_time + m.content; if (seen.has(key)) return; seen.add(key); empty.remove();
     const mine = m.role === 'user';
-    const b = bubble(avatar, mine ? 'user' : 'assistant', `${mine ? (m.who || 'You') : 'Adem (Admin)'} · ${m.timestamp}`);
+    const b = bubble(avatar, mine ? 'user' : 'assistant', `${mine ? (me || m.who || 'You') : 'Adem (Admin)'} · ${m.timestamp}`);
     b.body.textContent = m.content; log.append(b.m); since = Math.max(since, m.unix_time); log.scrollTop = log.scrollHeight;
   };
   const poll = async () => { const r = await api('/api/comm/messages?since=' + since); if (r.ok) r.data.messages.forEach(render); };
@@ -96,36 +91,6 @@ export function createComm({ avatar = '', refresh = 5, intro }) {
     start() { if (timer) return; poll(); timer = setInterval(() => { if (!document.hidden) poll(); }, Math.max(3, refresh) * 1000); },
     stop() { clearInterval(timer); timer = null; },
   };
-}
-
-/** Public "Agentic Operations": job description in, fit score / cover letter / interview questions out. */
-export function createOps({ chat }) {
-  const root = h('div');
-  root.append(h('h3', { text: 'Agentic Operations' }), h('p', { class: 'muted', text: 'Inject a Job Description below to run autonomous candidate evaluations.' }));
-  const jd = h('textarea', { class: 'textarea', id: 'jd', rows: '8', placeholder: 'Paste the full job description here...', 'aria-label': 'Target job description' });
-  const err = h('p', { class: 'err', role: 'alert' });
-  const out = h('div', { class: 'hide' });
-  const actions = [['fit', 'Calculate Fit Score'], ['cover', 'Draft Cover Letter'], ['questions', 'Extract Interview Qs']];
-  let busy = false;
-  const btns = actions.map(([id, label]) => h('button', { class: 'btn', type: 'button', text: label, onclick: () => run(id, label) }));
-  async function run(id, label) {
-    if (busy) return; err.textContent = '';
-    if (!jd.value.trim()) { err.textContent = 'Please paste a Job Description first.'; jd.classList.add('error'); jd.focus(); return; }
-    jd.classList.remove('error'); busy = true; btns.forEach(b => { b.disabled = true; });
-    out.className = 'output'; out.textContent = ''; out.append(h('p', { class: 'muted', text: `Executing agentic protocol: ${label}...` }));
-    const r = await api('/api/agent', { method: 'POST', body: { action: id, jd: jd.value } });
-    busy = false; btns.forEach(b => { b.disabled = false; });
-    if (!r.ok) { out.className = 'hide'; err.textContent = errText(r); return; }
-    const text = r.data.output, title = r.data.title;
-    out.textContent = ''; const body = h('div', { class: 'body' });
-    out.append(h('h4', { text: `${title} Output:` }), body); await stream(body, text);
-    const row = h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', text: 'Copy', onclick: () => copyText(text).then(() => toast('Copied'), () => toast('Copy failed')) }));
-    if (id === 'cover') row.append(h('button', { class: 'btn', type: 'button', text: 'Download Cover Letter (TXT)', onclick: () => downloadText('Cover_Letter_Adem_Ben_Halima.txt', text) }));
-    out.append(row);
-    chat.note(`System Command Executed: ${title} based on the provided Job Description.`, text);
-  }
-  root.append(jd, h('div', { class: 'row' }, ...btns), err, out);
-  return { el: root };
 }
 
 /** Private-area tools (settle an argument, roast, ...). Spec comes from the server. */

@@ -1,14 +1,10 @@
 """Labelling desk (/derja): Excel store unit tests and endpoint tests through Starlette's test client."""
-import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-os.environ.setdefault("COOKIE_SECURE", "0")
-os.environ.setdefault("SECRET_KEY", "test-secret")
-os.environ.setdefault("ENV_FILE", "")
-
+import tests                                   # first: points the app at a temporary data folder and no .env
 from openpyxl import Workbook, load_workbook
 from starlette.testclient import TestClient
 
@@ -134,10 +130,6 @@ class EndpointTests(unittest.TestCase):
         r = self.client.get("/derja")
         self.assertEqual(r.status_code, 200)
         self.assertIn('content="noindex, nofollow"', r.text)
-
-    def test_public_home_does_not_link_to_the_desk(self):
-        home = Path(main.settings.FRONTEND_DIR, "index.html").read_text(encoding="utf-8")
-        self.assertNotIn("derja", home.lower())
 
     def test_wrong_passphrase_is_refused(self):
         self.assertEqual(self.login("guess").status_code, 401)

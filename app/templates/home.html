@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% from "_projects.html" import project %}
+{% block title %}{{ cfg.title }} · {{ cfg.role_title }}{% endblock %}
+{% block description %}{{ cfg.intro_text }}{% endblock %}
+{% block head %}
+{% for f in ["site", "util", "agent", "tabs", "chat", "fit", "figures"] %}
+<link rel="modulepreload" href="{{ asset('js/' + f + '.js') }}">
+{% endfor %}
+<script type="application/ld+json">{{ json_ld }}</script>
+{% endblock %}
+{% block body_class %} class="with-agent"{% endblock %}
+{% block body %}
+<div class="page" id="page">
+  <header class="top">
+    <a class="brand" href="/"><svg class="fox" aria-hidden="true"><use href="#fox"/></svg><span><b>{{ cfg.title }}</b><span class="brand-sub">{{ cfg.sidebar_subtitle }}</span></span></a>
+    <nav aria-label="Sections">
+      {% if work %}<a href="#work">Work</a>{% endif %}
+      {% if journey %}<a href="#experience">Experience</a>{% endif %}
+      {% if skills or other_skills %}<a href="#skills">Skills</a>{% endif %}
+      {% if people %}<a href="#references">References</a>{% endif %}
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="button small" href="/api/cv" download>Download CV</a>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="intro" aria-labelledby="headline">
+      <h1 id="headline">{{ cfg.headline }}</h1>
+      <p class="lede">{{ cfg.intro_text }}</p>
+      {% if facts %}
+      <dl class="facts" id="facts">
+        {% for f in facts %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}
+      </dl>
+      {% endif %}
+    </section>
+
+    {% if work %}
+    <section id="work" aria-labelledby="h-work">
+      <h2 id="h-work">Work</h2>
+      {% for p in work %}{{ project(p, answers) }}{% endfor %}
+      <p class="more"><a href="/projects">{{ "See all " ~ work_total ~ " projects" if work_total > work | length else "All projects on one page" }}</a></p>
+    </section>
+    {% endif %}
+
+    {% if journey %}
+    <section id="experience" aria-labelledby="h-exp">
+      <h2 id="h-exp">Experience and studies</h2>
+      <div class="journey">
+        <ol class="years" aria-hidden="true">{% for y in journey.years %}<li>{{ y }}</li>{% endfor %}</ol>
+        {% for g in journey.groups %}
+        <h3>{{ g.title }}</h3>
+        <ol class="spans">
+          {% for r in g.rows %}
+          <li id="{{ r.id }}">
+            <div class="span-text">
+              <h4>{{ r.title }}</h4>
+              <p class="where">{{ r.place }}<br>{{ r.when }}</p>
+              {% if r.detail %}<p>{{ r.detail }}</p>{% endif %}
+            </div>
+            {{ track(r, journey, "bar" ~ (" ongoing" if r.ongoing)) }}
+          </li>
+          {% endfor %}
+        </ol>
+        {% endfor %}
+        {% if journey.slot %}
+        <h3>Next</h3>
+        <ol class="spans">
+          <li class="open-slot">
+            <div class="span-text">
+              <h4>{{ journey.slot.title }}</h4>
+              <p class="where"><span data-company-slot>Your team</span><br>{{ journey.slot.when }}</p>
+              <p>This is the slot I want to fill.</p>
+            </div>
+            {{ track(journey.slot, journey, "bar open") }}
+          </li>
+        </ol>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% if skills or other_skills %}
+    <section id="skills" aria-labelledby="h-skills">
+      <h2 id="h-skills">Skills, and where I used them</h2>
+      <p class="skills-note" data-skills-note hidden></p>
+      <dl class="skills" data-skills>
+        {% for s in skills %}<div id="{{ s.id }}"><dt>{{ s.name }}</dt><dd>{{ s.proof }}</dd></div>{% endfor %}
+      </dl>
+      {% if other_skills %}<p class="also">I also work with {{ other_skills | join(", ") }}.</p>{% endif %}
+    </section>
+    {% endif %}
+
+    {% if people %}
+    <section id="references" aria-labelledby="h-ref">
+      <h2 id="h-ref">What my managers say</h2>
+      <div class="people">
+        {% for t in people %}
+        <article class="person" id="{{ t.id }}">
+          <blockquote><p>{{ t.lead }}</p></blockquote>
+          <p class="by"><b>{{ t.name }}</b><br>{{ t.title }}{% if t.relation %}<br><span>{{ t.relation }}{{ ", " ~ t.date if t.date }}</span>{% endif %}</p>
+          <details><summary>Read the full recommendation</summary>{% for para in t.paragraphs %}<p>{{ para }}</p>{% endfor %}</details>
+          <p class="links">
+            {% if t.linkedin_url %}<a href="{{ t.linkedin_url }}" target="_blank" rel="noopener noreferrer">See it on LinkedIn</a>{% endif %}
+            {% if t.letter and cfg.email %}<a href="mailto:{{ cfg.email }}?subject={{ ('Recommendation letter from ' ~ t.name) | urlencode }}">Ask for the signed letter</a>{% endif %}
+          </p>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section id="contact" aria-labelledby="h-contact">
+      <h2 id="h-contact">Get in touch</h2>
+      <p class="status"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill="{{ cfg.status_color }}"/></svg>{{ cfg.status_text }}<br><span>{{ cfg.location }}</span></p>
+      <p class="actions">
+        {% if cfg.email %}<a class="button" href="mailto:{{ cfg.email }}">Email {{ cfg.email }}</a>{% endif %}
+        {% if cfg.linkedin_url %}<a class="button plain" href="{{ cfg.linkedin_url }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>{% endif %}
+        {% if cfg.github_url %}<a class="button plain" href="{{ cfg.github_url }}" target="_blank" rel="noopener noreferrer">GitHub</a>{% endif %}
+      </p>
+      <details class="feedback"><summary>Leave anonymous feedback about this site</summary>
+        <form id="feedback">
+          <label for="feedback-text">What should I fix or improve?</label>
+          <textarea id="feedback-text" rows="3" maxlength="1000" required></textarea>
+          <button class="button small" type="submit">Send feedback</button>
+          <p class="form-note" role="status"></p>
+        </form>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <p>© {{ year }} {{ cfg.title }}</p>
+    <p><a href="/report">How the agent was tested</a> <a href="/projects">All projects</a></p>
+  </footer>
+</div>
+
+<aside class="agent" id="agent" aria-label="Kitsune, my AI agent" data-comm="{{ 1 if cfg.human_comm_enabled }}" data-refresh="{{ cfg.refresh_rate }}">
+  <div class="agent-head">
+    <svg class="fox" aria-hidden="true"><use href="#fox"/></svg>
+    <div><h2>Ask Kitsune</h2><p>My AI agent. It answers from my CV and notes.</p></div>
+    <button class="agent-close" type="button" aria-label="Close the agent">Close</button>
+  </div>
+  <form class="company" id="company-form" autocomplete="off">
+    <label for="company">Visiting from</label>
+    <input id="company" name="company" maxlength="60" placeholder="your company (optional)" autocomplete="off">
+    <button class="quiet" type="submit">Set</button>
+    <p class="form-note" role="alert"></p>
+  </form>
+  <div class="agent-body" id="agent-body"></div>
+</aside>
+<button class="agent-open" type="button" aria-controls="agent" aria-expanded="false"><svg class="fox" aria-hidden="true"><use href="#fox"/></svg><span>Ask my AI agent</span></button>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="{{ asset('js/site.js') }}"></script>
+{% endblock %}
+{% macro track(r, j, cls) %}
+<div class="track" aria-hidden="true">
+  <svg class="band" viewBox="0 0 {{ j.months }} 1" preserveAspectRatio="none">
+    {% if j.slot %}<rect class="slot" x="{{ j.slot.x }}" y="0" width="{{ j.slot.width }}" height="1"/>{% endif %}
+    {% for y in j.years %}{% if not loop.first %}<line x1="{{ loop.index0 * 12 }}" x2="{{ loop.index0 * 12 }}" y1="0" y2="1"/>{% endif %}{% endfor %}
+  </svg>
+  <svg class="{{ cls }}" viewBox="0 0 {{ j.months }} 1" preserveAspectRatio="none"><rect x="{{ r.x }}" y="0" width="{{ r.width }}" height="1"/></svg>
+</div>
+{% endmacro %}

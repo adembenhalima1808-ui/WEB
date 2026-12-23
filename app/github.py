@@ -3,6 +3,7 @@ import logging
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 
 import requests
@@ -15,6 +16,8 @@ TTL = 3600                                    # unauthenticated API allows 60 ca
 RETRY = 300                                   # after a failure, try again in 5 minutes
 _lock = threading.Lock()
 _cache = {}                                   # API path -> (timestamp, data)
+_refreshing = set()                           # keys with a background refresh on the way
+_background = ThreadPoolExecutor(max_workers=2, thread_name_prefix="github")
 REPO_RE = re.compile(r"[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}")
 
 
@@ -60,11 +63,22 @@ def fetch_repo(full_name):
     return None if x.get("private") else _card(x)
 
 
-def _cached(key, fn, empty):
+def _cached(key, fn, empty, wait=True):
+    """wait=False never blocks: it returns what is known now (possibly nothing) and refreshes in the background."""
     with _lock:
         hit = _cache.get(key)
-    if hit and time.time() - hit[0] < TTL:
-        return hit[1]
+        fresh = bool(hit) and time.time() - hit[0] < TTL
+        if not wait and not fresh and key not in _refreshing:
+            _refreshing.add(key)
+            _background.submit(_refresh, key, fn, empty)
+    if fresh or not wait:
+        return hit[1] if hit else empty
+    return _refresh(key, fn, empty)
+
+
+def _refresh(key, fn, empty):
+    with _lock:
+        hit = _cache.get(key)
     try:
         data, stamp = fn(), time.time()
     except Exception as e:                    # GitHub down, rate-limited or repo gone: keep the last good answer
@@ -74,11 +88,12 @@ def _cached(key, fn, empty):
         if len(_cache) > 50:
             _cache.clear()
         _cache[key] = (stamp, data)
+        _refreshing.discard(key)
     return data
 
 
-def repo_info(full_name):
-    return _cached("repo:" + full_name.lower(), lambda: fetch_repo(full_name), None)
+def repo_info(full_name, wait=True):
+    return _cached("repo:" + full_name.lower(), lambda: fetch_repo(full_name), None, wait)
 
 
 def clean_cards(cards):
@@ -122,7 +137,7 @@ BLANK = {"repo": "", "title": "", "tagline": "", "role": "", "highlights": [], "
 
 
 def _merge(card, gh):
-    gh = gh or {}
+    gh, card = gh or {}, {**BLANK, **card}          # a card missing a field must not take the page down
     repo = card["repo"]
     return {
         **card,
@@ -137,22 +152,22 @@ def _merge(card, gh):
     }
 
 
-def projects(github_url, pick="", cards=None):
+def projects(github_url, pick="", cards=None, wait=True):
     """Owner-written cards when there are any (GitHub fills in the gaps), else the account's public repos:
-    the ones named in `pick` in that order, or the 6 most recently pushed."""
+    the ones named in `pick` in that order, or the 6 most recently pushed. wait=False never waits for GitHub."""
     if cards:
-        return [_merge(c, repo_info(c["repo"]) if c["repo"] else None) for c in cards]
+        return [_merge(c, repo_info(c["repo"], wait) if c.get("repo") else None) for c in cards if isinstance(c, dict)]
     user = username(github_url)
     if not user:
         return []
-    repos = _cached("user:" + user.lower(), lambda: fetch_repos(user), [])
+    repos = _cached("user:" + user.lower(), lambda: fetch_repos(user), [], wait)
     names = [n.strip().lower() for n in str(pick or "").replace("\n", ",").split(",") if n.strip()]
     if names:
         by_name = {r["name"].lower(): r for r in repos}
         chosen = [by_name[n] for n in names if n in by_name]
     else:
         chosen = repos[:6]
-    return [_merge({**BLANK, "repo": r.get("repo", "")}, r) for r in chosen]
+    return [_merge({"repo": r.get("repo", "")}, r) for r in chosen]
 
 
 def clear_cache():

@@ -2,21 +2,18 @@
 import json
 import os
 import re
-import tempfile
 import threading
 import time
 import unittest
 
-TMP = tempfile.mkdtemp()
-os.environ.update(DATA_DIR=TMP, ADMIN_PASSWORD="correct horse", SARA_PASSPHRASE="sara-key-123",
-                  EGI_PASSPHRASE="egi-key-456", COOKIE_SECURE="0", SECRET_KEY="test-secret",
-                  MISTRAL_API_KEY="x", ENV_FILE="")
+import tests                                   # first: points the app at a temporary data folder and no .env
 import shutil
+TMP = os.environ["DATA_DIR"]
 shutil.copy(os.path.join(os.path.dirname(__file__), "..", "data", "my_brain.txt"), TMP)
 
 import requests
 import uvicorn
-from app import github, main, mistral, resume, telegram, rag, security
+from app import fit, github, main, mistral, public_api, rag, security, telegram
 
 ALERTS = []
 
@@ -26,17 +23,22 @@ def fake_alert(msg):
     return True
 
 
-def fake_chat(messages, model=None, temperature=0.3, heavy=False, timeout=60):
+def fake_chat(messages, model=None, temperature=0.3, heavy=False, timeout=60, json_mode=False):
     return "FAKE-REPLY: " + messages[-1]["content"][:40]
+
+
+def fake_stream(messages, model=None, temperature=0.3, timeout=60):
+    return iter(["FAKE-", "REPLY: ", messages[-1]["content"][:40]])
 
 
 def fake_embed(texts, timeout=60):
     return [[float(len(t) % 7), 1.0, 0.5] for t in texts]
 
 
-telegram.send_alert = fake_alert
-main.company_background = lambda name: "FAKE-BACKGROUND"
-mistral.chat = fake_chat
+telegram.send_alert = telegram.notify = fake_alert
+public_api.company_background = lambda name: "FAKE-BACKGROUND"
+REAL_CHAT, REAL_STREAM = mistral.chat, mistral.chat_stream       # for the wire-format tests in test_site.py
+mistral.chat, mistral.chat_stream = fake_chat, fake_stream
 mistral.embed = fake_embed
 GITHUB_CALLS = []
 
@@ -59,7 +61,7 @@ def fake_repo(full_name):
 
 github.fetch_repo = fake_repo
 
-PORT = 8765
+PORT = int(os.getenv("TEST_PORT", "8765"))      # set it to run test classes side by side
 BASE = f"http://127.0.0.1:{PORT}"
 server = uvicorn.Server(uvicorn.Config(main.app, host="127.0.0.1", port=PORT, log_level="error"))
 threading.Thread(target=server.run, daemon=True).start()
@@ -375,22 +377,6 @@ class PublicTests(unittest.TestCase):
         finally:
             post(adm, "/api/admin/config", {"title": "Adem Ben Halima"})
 
-    def test_skills_toggle_and_manual(self):
-        adm = admin_session()
-        s = requests.Session()
-        try:
-            post(adm, "/api/admin/config", {"skills_manual": True, "skills_stack": "Rust, Go",
-                                            "skills_radar": "A: 10\nB: 200\nC: x\nD: 50"})
-            r = s.get(BASE + "/api/skills").json()
-            self.assertEqual(r["stack"], ["Rust", "Go"])
-            self.assertEqual(r["categories"], ["A", "B", "D"])
-            self.assertEqual(r["scores"], [10, 100, 50])
-            post(adm, "/api/admin/config", {"skills_enabled": False})
-            self.assertFalse(requests.get(BASE + "/api/config").json()["skills_enabled"])
-            self.assertEqual(s.get(BASE + "/api/skills").json(), {"enabled": False, "categories": [], "scores": [], "stack": []})
-        finally:
-            post(adm, "/api/admin/config", {"skills_enabled": True, "skills_manual": False})
-
     def test_projects_from_github(self):
         adm = admin_session()
         github.clear_cache()
@@ -439,12 +425,12 @@ class PublicTests(unittest.TestCase):
 
     def test_fit_score_cap(self):
         two = "1. **Final year** \u2013 No (2nd year)\n2. **Python** \u2013 Yes\n3. **PyTorch** \u2013 No\n\n**Fit Score:** 70 (capped due to one No)\n\nGaps"
-        self.assertIn("**Fit Score:** 55/100 (capped: 2 must-have requirements not met)", main.cap_fit(two))
-        self.assertTrue(main.cap_fit(two).endswith("\n\nGaps"))
+        self.assertIn("**Fit Score:** 55/100 (capped: 2 must-have requirements not met)", fit.cap_text(two))
+        self.assertTrue(fit.cap_text(two).endswith("\n\nGaps"))
         one = "- Python: Yes\n- PyTorch: No\nFit Score: 85/100"
-        self.assertEqual(main.cap_fit(one), "- Python: Yes\n- PyTorch: No\nFit Score: 70/100 (capped: 1 must-have requirement not met)")
+        self.assertEqual(fit.cap_text(one), "- Python: Yes\n- PyTorch: No\nFit Score: 70/100 (capped: 1 must-have requirement not met)")
         ok = "- Python: Yes\n- Notebooks: Yes\nFit Score: 92/100 strong"
-        self.assertEqual(main.cap_fit(ok), ok)
+        self.assertEqual(fit.cap_text(ok), ok)
 
     def test_testimonials(self):
         pub = requests.get(BASE + "/api/testimonials").json()
@@ -467,11 +453,9 @@ class PublicTests(unittest.TestCase):
             post(adm, "/api/admin/testimonials", {"testimonials": saved})
             post(adm, "/api/admin/config", {"testimonials_enabled": True})
 
-    def test_github_username_and_skill_spread(self):
+    def test_github_username(self):
         self.assertEqual(github.username("https://github.com/adembenhalima1808-ui"), "adembenhalima1808-ui")
         self.assertEqual(github.username("https://evil.com/x"), "")
-        self.assertEqual(resume.spread([90, 92, 88, 95, 91, 89]), [63, 76, 50, 95, 69, 56])
-        self.assertEqual(resume.spread([40, 95, 70]), [40, 95, 70])
 
     def test_og_image_served(self):
         r = requests.get(BASE + "/static/og.png")

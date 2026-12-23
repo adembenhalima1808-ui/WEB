@@ -1,5 +1,5 @@
 """Site configuration (editable from the admin panel)."""
-from .storage import read_json, write_json
+from .storage import read_json, update_json, write_json
 
 DEFAULT_CONFIG = {
     "title": "Adem Ben Halima",
@@ -8,16 +8,38 @@ DEFAULT_CONFIG = {
     "location": "Cergy, France · Exchange in China",
     "intro_text": ("Engineering student at CY Tech building evaluated RAG assistants and multi-agent simulators. "
                    "I am looking for a 6-month generative AI / data internship, March to August 2027."),
+    "headline": "I build AI systems, then I measure whether they work.",
+    "quick_facts": ("Available: March to August 2027, 6 months\n"
+                    "Where: Anywhere in Europe\n"
+                    "Studying: 2nd year at CY Tech, graduating 2028\n"
+                    "Languages: French (bilingual), English (C1, TOEFL 104/120), Arabic (native)"),
     "status_text": "Seeking AI / Data internship · Mar–Aug 2027",
     "status_color": "#FF7A00",
     "maintenance_mode": False,
     "maintenance_reason": "System undergoing scheduled neural maintenance and pipeline optimization. Check back shortly.",
     "human_comm_enabled": True,
     "skills_enabled": True,
-    "skills_manual": False,
-    "skills_stack": "Python, RAG / LLM APIs, Java, SQL, Git",
-    "skills_radar": ("Machine Learning: 70\nPython & RAG: 90\nData Mining: 65\nDevOps: 70\nAlgorithms: 80\n"
-                     "LLM Engineering: 85"),
+    # One "Skill | where it was used" per line. A skill without a proof is listed at the end, on its own line.
+    "skills_list": (
+        "RAG and LLM APIs | This site's agent: embeddings, cosine retrieval and guardrails, graded on 50 questions. The first version used LangChain and ChromaDB.\n"
+        "Python | The agent's backend (Starlette) and the churn models (pandas, scikit-learn).\n"
+        "Machine learning | Churn prediction on 7,043 customers: random forest and logistic regression, k-means segments.\n"
+        "Graph algorithms | A*, Dijkstra and BFS, with a congestion penalty that cut overall waiting time by 40%.\n"
+        "Java | A multi-agent traffic simulator in JavaFX with an MVC architecture, built by a team of 5 in 4 weeks.\n"
+        "Evaluation and testing | 50 graded questions and 40 security checks on the agent, 70 tests on the churn project.\n"
+        "C# and Unity | Taught to more than 100 students at GoMyCode.\n"
+        "SQL\nR\nC (advanced)\nDocker\nGit\nJira\nUnix"),
+    # "from | to | title | place | detail" per line. Dates are YYYY-MM, YYYY or "now".
+    "experience_lines": (
+        "2026-01 | now | Private tutor, maths and physics | Complétude, France | One-to-one coaching. Students' averages went up by 3 points.\n"
+        "2023-08 | now | Game development instructor | GoMyCode, Tunisia | Mentored more than 100 students on Unity and C#, including pathfinding and decision-making algorithms. All of them delivered their project.\n"
+        "2022 | 2025 | Sales advisor and digital consultant | Ceramica, Tunisia | Improved search ranking and digital strategy using data analysis."),
+    "education_lines": (
+        "2025-09 | 2028 | Engineering degree in computer science | CY Tech, Cergy | 2nd year, graduating in 2028. Algorithmics, linear optimisation, probabilistic models, data mining.\n"
+        "2026-09 | 2027-02 | Exchange semester | Xi'an Jiaotong-Liverpool University, China | International semester within the CY Tech degree.\n"
+        "2023-09 | 2025-08 | Preparatory classes | IPEST, La Marsa | Ranked top 5 (L'Étudiant 2025).\n"
+        "2022-09 | 2023-06 | Baccalaureate in mathematics | Lycée Pilote Sousse | Très Bien, 18.5/20."),
+    "open_slot": "2027-03 | 2027-08 | AI / data internship",
     "projects_enabled": True,
     "testimonials_enabled": True,
     "projects_repos": "",
@@ -137,7 +159,7 @@ DEFAULT_CONFIG = {
 }
 
 # Fields the anonymous public may see.
-PUBLIC_FIELDS = ["title", "sidebar_subtitle", "role_title", "location", "intro_text", "status_text",
+PUBLIC_FIELDS = ["title", "headline", "sidebar_subtitle", "role_title", "location", "intro_text", "status_text",
                  "status_color", "maintenance_mode", "maintenance_reason", "human_comm_enabled", "skills_enabled", "projects_enabled", "testimonials_enabled",
                  "refresh_rate",
                  "linkedin_url", "github_url", "email"]
@@ -145,8 +167,8 @@ PUBLIC_FIELDS = ["title", "sidebar_subtitle", "role_title", "location", "intro_t
 # Fields the admin panel may change, with their expected types.
 EDITABLE = {"title": str, "sidebar_subtitle": str, "role_title": str, "location": str, "intro_text": str,
             "status_text": str, "status_color": str, "maintenance_mode": bool, "maintenance_reason": str,
-            "human_comm_enabled": bool, "skills_enabled": bool, "skills_manual": bool, "skills_stack": str,
-            "skills_radar": str, "projects_enabled": bool, "testimonials_enabled": bool, "projects_repos": str, "refresh_rate": int, "linkedin_url": str, "github_url": str, "email": str,
+            "human_comm_enabled": bool, "headline": str, "quick_facts": str, "skills_enabled": bool, "skills_list": str,
+            "experience_lines": str, "education_lines": str, "open_slot": str, "projects_enabled": bool, "testimonials_enabled": bool, "projects_repos": str, "refresh_rate": int, "linkedin_url": str, "github_url": str, "email": str,
             "persona_prompt": str,
             "private1_persona_prompt": str, "private2_persona_prompt": str}
 
@@ -170,7 +192,7 @@ def _backfill_default_cards(cfg):
     owner who deliberately removes a card keeps it removed."""
     offered = set(cfg.setdefault("_backfilled_card_repos", []))
     cards = cfg.setdefault("projects_cards", [])
-    existing_repos = {c.get("repo") for c in cards}
+    existing_repos = {c.get("repo") for c in cards if isinstance(c, dict)}
     changed = False
     for default_card in DEFAULT_CONFIG["projects_cards"]:
         repo = default_card["repo"]
@@ -187,6 +209,11 @@ def _backfill_default_cards(cfg):
 
 def save_config(cfg):
     write_json("config.json", cfg)
+
+
+def set_value(key, value):
+    """Change one key under the storage lock, so a slow caller never writes back a stale copy of everything else."""
+    update_json("config.json", {}, lambda cfg: cfg.__setitem__(key, value))
 
 
 def public_config():

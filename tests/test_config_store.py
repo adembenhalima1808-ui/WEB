@@ -36,6 +36,8 @@ class BackfillDefaultCardsTests(unittest.TestCase):
         if CONFIG_PATH.exists():
             CONFIG_PATH.unlink()
 
+    tearDown = setUp                              # the other test modules share this folder
+
     def test_stale_config_gains_every_missing_default_card(self):
         _write_stale_config()
         cfg = config_store.load_config()

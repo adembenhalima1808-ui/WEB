@@ -2,10 +2,12 @@
 import datetime
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
+
 import requests
 
 from . import settings
-from .config_store import load_config, save_config
+from .config_store import load_config, set_value
 from .storage import update_json
 
 LIVE = "live_chat.json"
@@ -30,6 +32,14 @@ def send_alert(message):
         return False
 
 
+_background = ThreadPoolExecutor(max_workers=2, thread_name_prefix="telegram")
+
+
+def notify(message):
+    """Send an alert nobody is waiting on. A slow Telegram must never delay a visitor's answer."""
+    _background.submit(send_alert, message)
+
+
 def clear_webhooks():
     if not settings.TELEGRAM_TOKEN:
         return False
@@ -52,8 +62,7 @@ def sync_replies(min_interval=3.0):
     if now - _last_sync["t"] < min_interval:
         return
     _last_sync["t"] = now
-    cfg = load_config()
-    last = int(cfg.get("telegram_last_update_id", 0))
+    last = int(load_config().get("telegram_last_update_id", 0))
     try:
         res = requests.get(f"https://api.telegram.org/bot{settings.TELEGRAM_TOKEN}/getUpdates"
                            f"?offset={last + 1}&timeout=0", timeout=4).json()
@@ -81,5 +90,4 @@ def sync_replies(min_interval=3.0):
                                                  "timestamp": datetime.datetime.now().strftime("%H:%M:%S"),
                                                  "unix_time": time.time()})
         update_json(LIVE, {}, _do)
-    cfg["telegram_last_update_id"] = last
-    save_config(cfg)
+    set_value("telegram_last_update_id", last)      # only this key: the owner may have saved settings meanwhile

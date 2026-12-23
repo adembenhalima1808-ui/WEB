@@ -53,16 +53,18 @@ function telegramPanel(root) {
 
 
 const FIELDS = [
-  ['title', 'Main Hero Title'], ['sidebar_subtitle', 'Sidebar Subtitle'], ['role_title', 'Hero Role Title'], ['location', 'Location'],
-  ['status_text', 'Availability Status'], ['status_color', 'Status Pulse Color', 'color'], ['email', 'Email'],
-  ['linkedin_url', 'LinkedIn URL (https)'], ['github_url', 'GitHub URL (https)'], ['refresh_rate', 'Comm-Link auto-refresh (seconds)', 'number'],
-  ['intro_text', 'Hero Introduction Text', 'area'], ['human_comm_enabled', 'Enable Human Comm-Link Tab', 'bool'],
-  ['skills_enabled', 'Show skills (sidebar badges + competencies radar)', 'bool'],
-  ['skills_manual', 'Use my skills below instead of the AI-generated ones', 'bool'],
-  ['projects_enabled', 'Show the Projects section (public repos from the GitHub URL above)', 'bool'],
-  ['testimonials_enabled', 'Show the "What people say" recommendations section', 'bool'],
+  ['title', 'Your name'], ['headline', 'Headline'], ['sidebar_subtitle', 'Line under your name'], ['role_title', 'Role (browser tab, search results, link previews)'],
+  ['intro_text', 'Introduction', 'area'], ['quick_facts', 'Facts under the introduction, one "Label: value" per line', 'area'],
+  ['status_text', 'Availability (contact section)'], ['status_color', 'Availability dot colour', 'color'], ['location', 'Location (contact section)'], ['email', 'Email'],
+  ['linkedin_url', 'LinkedIn URL (https)'], ['github_url', 'GitHub URL (https)'],
+  ['experience_lines', 'Work, one "from | to | title | place | detail" per line. Dates: 2023-08, 2023 or now', 'area'],
+  ['education_lines', 'Studies, same format', 'area'], ['open_slot', 'The slot you want to fill: "from | to | title"', 'area'],
+  ['skills_enabled', 'Show the Skills section', 'bool'],
+  ['skills_list', 'Skills, one "Skill | where you used it" per line. Without a proof it goes to the closing "I also work with" line', 'area'],
+  ['projects_enabled', 'Show the Work section', 'bool'],
   ['projects_repos', 'Fallback when the Projects tab has no cards: your repos to list, comma-separated (empty = 6 most recent)', 'area'],
-  ['skills_stack', 'Skill badges (comma-separated)', 'area'], ['skills_radar', 'Radar skills, one "Name: score 0-100" per line (3-10 lines)', 'area'],
+  ['testimonials_enabled', 'Show the recommendations', 'bool'],
+  ['human_comm_enabled', 'Let visitors message you directly', 'bool'], ['refresh_rate', 'Check for your replies every (seconds)', 'number'],
   ['persona_prompt', 'Master Persona Prompt', 'area'], ['maintenance_mode', 'Enable Maintenance Mode (locks out everyone but you)', 'bool'],
   ['maintenance_reason', 'Maintenance Notice Message', 'area'],
 ];
@@ -74,7 +76,7 @@ function cms(root) {
     FIELDS.forEach(([k, label, type]) => {
       const id = 'cfg-' + k, v = r.data[k];
       if (type === 'bool') { const c = h('input', { type: 'checkbox', id }); c.checked = !!v; form.append(h('div', { class: 'check' }, c, h('label', { for: id, text: label }))); return; }
-      const el = type === 'area' ? h('textarea', { class: 'textarea', id, rows: k.endsWith('prompt') ? '8' : '3' })
+      const el = type === 'area' ? h('textarea', { class: 'textarea', id, rows: /prompt$|_lines$|_list$/.test(k) ? '8' : k === 'open_slot' ? '1' : '4' })
         : h('input', { class: type === 'color' ? '' : 'field', id, type: type === 'number' ? 'number' : type === 'color' ? 'color' : 'text', min: type === 'number' ? '2' : null, max: type === 'number' ? '60' : null });
       el.value = v == null ? '' : v;
       form.append(h('div', { class: type === 'area' ? 'wide' : '' }, h('label', { for: id, text: label }), el));
@@ -254,8 +256,8 @@ function brain(root) {
   reload();
 }
 
-const DRAFT_LABELS = [['sidebar_subtitle', 'Sidebar Subtitle'], ['role_title', 'Hero Role Title'], ['location', 'Location'],
-  ['status_text', 'Availability Status'], ['intro_text', 'Hero Introduction Text'], ['profile_block', 'Chatbot brain: PROFILE section']];
+const DRAFT_LABELS = [['sidebar_subtitle', 'Line under your name'], ['role_title', 'Role'], ['location', 'Location'],
+  ['status_text', 'Availability'], ['intro_text', 'Introduction'], ['profile_block', 'Chatbot brain: PROFILE section']];
 
 // Upload a new CV (YAML and/or PDF), then let the AI draft the site text. Nothing AI-written goes live until Apply.
 function profileSync(root) {

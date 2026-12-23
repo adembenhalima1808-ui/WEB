@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_projects.html" import project %}
+{% block title %}Projects · {{ cfg.title }}{% endblock %}
+{% block description %}Everything {{ cfg.title }} has built, with the code on GitHub.{% endblock %}
+{% block path %}/projects{% endblock %}
+{% block body %}
+<div class="page" id="page">
+  <header class="top">
+    <a class="brand" href="/"><svg class="fox" aria-hidden="true"><use href="#fox"/></svg><span><b>{{ cfg.title }}</b><span class="brand-sub">{{ cfg.sidebar_subtitle }}</span></span></a>
+    <nav aria-label="Site"><a href="/">Back to the main page</a></nav>
+    <a class="button small" href="/api/cv" download>Download CV</a>
+  </header>
+  <main id="main" tabindex="-1">
+    <section id="work" aria-labelledby="h-work">
+      <h1 id="h-work">Projects</h1>
+      {% for p in work %}{{ project(p, answers, 2) }}{% else %}<p>No projects to show right now.</p>{% endfor %}
+    </section>
+  </main>
+  <footer><p>© {{ year }} {{ cfg.title }}</p><p><a href="/report">How the agent was tested</a></p></footer>
+</div>
+<script type="module" src="{{ asset('js/projects-page.js') }}"></script>
+{% endblock %}

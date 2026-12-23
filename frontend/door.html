@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitsune</title>
+<meta name="theme-color" content="#0A0807">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<script src="/static/js/theme-restore.js"></script>
+<link rel="stylesheet" href="/static/css/fonts.css">
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="atmosphere" aria-hidden="true"><div class="glow"></div><div class="ashes"></div></div>
+
+<!-- Private doors, owner sign-in, maintenance -->
+<section id="gate" class="gate" aria-live="polite"><div class="gate-inner" id="gate-inner"></div></section>
+
+<!-- APP SHELL -->
+<div id="app" class="app hide">
+  <button id="menu-btn" class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">&#9776;</button>
+  <div id="scrim" class="scrim"></div>
+  <aside id="sidebar" class="sidebar" aria-label="Profile and controls"></aside>
+  <main id="main" class="block" tabindex="-1"></main>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/static/js/main.js"></script>
+<noscript><p class="noscript">This page needs JavaScript.</p></noscript>
+</body>
+</html>
